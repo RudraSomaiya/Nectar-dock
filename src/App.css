@@ -3031,3 +3031,141 @@ img {
 .voice-text.dictated {
     -webkit-line-clamp: 3;  /* "Typed" just confirms what went in: keep it near the listening size */
 }
+
+/* ---- Gizmo music: swapped collapsed layout, progress row, lyrics, pinned lyric ---------- */
+
+/* Collapsed music notch: album art on the left, waveform on the right. */
+.main-row-inner.music-swap { flex-direction: row-reverse; }
+.main-row-inner.music-swap .side-content.left { justify-content: flex-end; }
+.main-row-inner.music-swap .side-content.right { justify-content: flex-start; }
+
+/* Classic player: playback progress where the volume slider was. */
+.music-progress-row { padding: 0; height: 14px; }
+
+.music-calendar-btn.active {
+    opacity: 1;
+    background: rgba(255, 255, 255, 0.12);
+}
+
+/* Lyrics open: the player keeps its size on the left, lyrics fill the right. */
+.music-lyrics-split {
+    display: flex;
+    align-items: stretch;
+    width: 100%;
+    height: 100%;
+    gap: 18px;
+}
+.music-lyrics-split > .compact-premium-layout { flex: 1; min-width: 0; }
+.music-lyrics-split.open > .compact-premium-layout { flex: none; width: 316px; }
+
+.lyrics-panel {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    border-left: 1px solid var(--nectar-border, rgba(255, 255, 255, 0.1));
+    padding-left: 16px;
+    /* Fade out above and below so lines drift in and out instead of being cut */
+    -webkit-mask-image: linear-gradient(transparent 0, #000 22%, #000 70%, transparent 100%);
+}
+
+.lyrics-scroll {
+    position: absolute;
+    left: 16px;
+    right: 4px;
+    top: 38%;
+    transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lyrics-line {
+    padding: 3px 0;
+    font-size: 13.5px;
+    line-height: 18px;
+    font-weight: 500;
+    white-space: normal;
+    color: var(--nectar-text, #fff);
+    opacity: 0.32;
+    transform-origin: left center;
+    transition: opacity 0.35s ease, transform 0.35s ease;
+}
+.lyrics-line.past { opacity: 0.18; }
+.lyrics-line.gap { opacity: 0.2; }
+.lyrics-line.active {
+    opacity: 1;
+    font-weight: 650;
+    transform: scale(1.05);
+}
+
+.lyrics-empty {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    -webkit-mask-image: none;
+    color: var(--nectar-text-muted, rgba(255, 255, 255, 0.55));
+    font-size: 12.5px;
+}
+
+.lyrics-badge {
+    position: absolute;
+    right: 4px;
+    bottom: 2px;
+    font-size: 9.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--nectar-text-muted, rgba(255, 255, 255, 0.5));
+}
+
+/* Pinned: one row with art, time, the current lyric and the waveform. */
+.pinned-lyric-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    height: 100%;
+    padding: 0 4px;
+    color: var(--nectar-text, #fff);
+    white-space: nowrap;
+}
+
+.pinned-art {
+    flex: none;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: none;
+    border-radius: 6px;
+    overflow: hidden;
+    background: rgba(255, 255, 255, 0.08);
+    color: inherit;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+}
+.pinned-art img { width: 100%; height: 100%; object-fit: cover; }
+
+.pinned-time {
+    flex: none;
+    font-size: 13px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.lyric-ticker {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    height: 20px;
+    overflow: hidden;
+}
+.lyric-ticker span {
+    position: absolute;
+    inset: 0;
+    font-size: 13px;
+    line-height: 20px;
+    font-weight: 500;
+    text-align: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.pinned-viz { flex: none; opacity: 0.85; }

@@ -7,7 +7,7 @@ import type { UpdateCheckResult } from "./updater";
 import "./App.css";
 import "./surfaces.css";
 import { initTheme } from "./theme";
-import { PlayIcon, PauseIcon, SkipBackIcon, SkipForwardIcon, VolumeLowIcon, VolumeHighIcon, VolumeLevelIcon, MusicNoteIcon } from "./icons";
+import { PlayIcon, PauseIcon, SkipBackIcon, SkipForwardIcon, VolumeLevelIcon, MusicNoteIcon } from "./icons";
 import { CompactMediaPlayer } from "./CompactMediaPlayer";
 import { artTheme, FALLBACK_THEME, type ArtTheme } from "./music/palette";
 import { useWeather } from "./hooks/useWeather";
@@ -47,7 +47,6 @@ import {
   type NotchDatePosition,
 } from "./notchDate";
 import {
-  ChevronRight,
   Cpu,
   MemoryStick,
   Activity,
@@ -66,7 +65,11 @@ import {
   RotateCw,
   BatteryCharging,
   Gauge,
+  MicVocal,
+  Pin,
+  PinOff,
 } from "lucide-react";
+import { LyricsPanel, LyricTicker, ProgressRow } from "./components/MusicLyrics";
 import { setVisibleInterval } from "./hooks/visibleInterval";
 
 // One critically damped spring for the notch's width, height and corners, so the shape settles
@@ -760,6 +763,11 @@ function App() {
   const [settingsArtworkTheme, setSettingsArtworkTheme] = useState(() => localStorage.getItem("nectar-media-artwork-theme") === "true");
   const [settingsCornersEnabled, setSettingsCornersEnabled] = useState(() => localStorage.getItem("nectar-corners-enabled") === "true");
   const [mediaLayout, setMediaLayout] = useState<'classic' | 'compact'>(() => (localStorage.getItem("nectar-media-layout") as 'classic' | 'compact') || 'classic');
+  // Lyrics: the player can open a lyrics side panel; pinning shrinks it to one live lyric line on hover.
+  const [showLyrics, setShowLyrics] = useState(() => localStorage.getItem("gizmo-lyrics-open") === "true");
+  const [lyricsPinned, setLyricsPinned] = useState(() => localStorage.getItem("gizmo-lyrics-pinned") === "true");
+  const setLyricsOpen = (open: boolean) => { setShowLyrics(open); localStorage.setItem("gizmo-lyrics-open", String(open)); };
+  const setPinned = (pinned: boolean) => { setLyricsPinned(pinned); localStorage.setItem("gizmo-lyrics-pinned", String(pinned)); };
   const [compactVolumeExpanded, setCompactVolumeExpanded] = useState(false);
 
   // Album-art color grading: extract the palette once per artwork URL and cache
@@ -2091,6 +2099,8 @@ function App() {
 
   // Music mode shows any time we have media info (playing or paused) and music mode setting is enabled
   const isMusicMode = mediaInfo.has_media && nectarMode === 'music' && settingsMusicModeEnabled;
+  // Lyrics open (or pinned) keeps the music view up after the mouse leaves; only the buttons close it.
+  const musicStayOpen = isMusicMode && (lyricsPinned || (showLyrics && mediaLayout !== 'compact'));
 
   // Second clock beside the time
   const showDualClock = settingsDualClockEnabled && !settingsLegacyMode && dualTime !== "";
@@ -2151,6 +2161,8 @@ function App() {
       const totalWidgets = Math.max(statusWidgets.left.length, statusWidgets.right.length) * 2;
       return Math.min(200 + totalWidgets * 65, 530) + dualClockExtra;
     }
+    if (isMusicMode && lyricsPinned) return 500;
+    if (isMusicMode && showLyrics && mediaLayout !== 'compact') return 680;
     if (isMusicMode && isHovered) return mediaLayout === 'compact' ? 300 : 340;
     if ((showPowerPulse || showLowBatteryPulse || showUpdatePulse) && !isHovered) return 200;
 
@@ -2193,9 +2205,11 @@ function App() {
       return 46 + tilesH + buttonsH + slidersH;
     }
     if (nectarMode === 'status') return 36;
-    if (isMusicMode && isHovered) {
+    if (isMusicMode && (isHovered || musicStayOpen)) {
+      if (lyricsPinned) return 40;
+      if (showLyrics && mediaLayout !== 'compact') return 150;
       const hasProgressBar = (mediaInfo.duration_ms ?? 0) > 0;
-      let h = mediaLayout === 'compact' ? (hasProgressBar ? 132 : 116) : 120;
+      let h = mediaLayout === 'compact' ? (hasProgressBar ? 132 : 116) : 124;
       if (mediaLayout === 'compact') {
         if (compactVolumeExpanded) h += 36;
       }
@@ -2262,7 +2276,7 @@ function App() {
       <div style={{ zoom: scale, width: '100%', display: notchEnabled ? 'flex' : 'none', justifyContent: 'center' }}>
         <motion.div
           ref={nectarRef}
-          className={`nectar ${isHovered ? 'expanded' : ''} ${isImpacted ? 'is-impacted' : ''} ${isPanelOpen ? 'panel-open' : ''}`}
+          className={`nectar ${isHovered || musicStayOpen ? 'expanded' : ''} ${isImpacted ? 'is-impacted' : ''} ${isPanelOpen ? 'panel-open' : ''}`}
           onMouseEnter={() => setIsNotchHovered(true)}
         onMouseLeave={() => setIsNotchHovered(false)}
         onWheel={handleWheel}
@@ -2335,7 +2349,7 @@ function App() {
             >
               {/* Faster Waiting Transition Area */}
               <AnimatePresence mode="wait">
-                {isHovered && isMusicMode && !isCalendarMode ? (
+                {(isHovered || musicStayOpen) && isMusicMode && !isCalendarMode ? (
                   <motion.div
                     key="expanded-music"
                     className="expanded-music-container"
@@ -2344,7 +2358,19 @@ function App() {
                     exit={{ opacity: 0, scale: 0.98, transition: { duration: 0.1 } }}
                     transition={{ type: "spring", stiffness: 500, damping: 30 }}
                   >
-                    {mediaLayout === 'compact' ? (
+                    {lyricsPinned ? (
+                      <div className="pinned-lyric-row">
+                        <button className="pinned-art" onClick={(e) => { e.stopPropagation(); togglePlayPause(); }} aria-label={isPlaying ? "Pause" : "Play"}>
+                          {albumArtUrl ? <img src={albumArtUrl} alt="" draggable={false} /> : <MusicNoteIcon size={14} />}
+                        </button>
+                        <span className="pinned-time"><TimeDisplay hour12={!timeFormat24h} /></span>
+                        <LyricTicker info={mediaInfo} isPlaying={isPlaying} />
+                        <div className="pinned-viz"><Visualizer isPlaying={isPlaying} bars={5} height={16} /></div>
+                        <button className="music-calendar-btn" onClick={(e) => { e.stopPropagation(); setPinned(false); setLyricsOpen(true); }} {...tip("Unpin: back to the lyrics player")} aria-label="Unpin lyrics">
+                          <PinOff size={15} strokeWidth={1.75} />
+                        </button>
+                      </div>
+                    ) : mediaLayout === 'compact' ? (
                       <CompactMediaPlayer
                         mediaInfo={mediaInfo}
                         albumArtUrl={albumArtUrl}
@@ -2370,6 +2396,7 @@ function App() {
                         }}
                       />
                     ) : (
+                    <div className={`music-lyrics-split${showLyrics ? " open" : ""}`}>
                     <div className="compact-premium-layout">
                       <div className="album-art-section">
                         <motion.div
@@ -2420,9 +2447,24 @@ function App() {
                           </div>
                           <div className="header-visualizer-wrap">
                             <MediaSourceButton sessions={mediaSessions} />
-                            <button className="music-calendar-btn" onClick={cycleNotchMode} {...tip(t("music.nextPanel"))} aria-label={t("music.nextPanel")}>
-                              <ChevronRight size={16} strokeWidth={1.75} />
+                            <button
+                              className={`music-calendar-btn${showLyrics ? " active" : ""}`}
+                              onClick={(e) => { e.stopPropagation(); setLyricsOpen(!showLyrics); }}
+                              {...tip(showLyrics ? "Hide lyrics" : "Lyrics")}
+                              aria-label="Lyrics"
+                            >
+                              <MicVocal size={15} strokeWidth={1.75} />
                             </button>
+                            {showLyrics && (
+                              <button
+                                className="music-calendar-btn"
+                                onClick={(e) => { e.stopPropagation(); setPinned(true); }}
+                                {...tip("Pin: the notch shows the current lyric line")}
+                                aria-label="Pin lyrics"
+                              >
+                                <Pin size={15} strokeWidth={1.75} />
+                              </button>
+                            )}
                             <div className="header-visualizer">
                               <Visualizer isPlaying={isPlaying} bars={5} height={18} />
                             </div>
@@ -2486,30 +2528,11 @@ function App() {
                           </motion.button>
                         </div>
 
-                        <div className="volume-slider-container" onWheel={handleVolumeWheel}>
-                          <button className="volume-end-btn" onClick={(e) => { e.stopPropagation(); handleVolumeChange(0); }} onPointerDown={(e) => e.stopPropagation()} aria-label={t("cc.volume")}>
-                            <VolumeLowIcon size={14} style={{ opacity: 0.65 }} />
-                          </button>
-                          <div className="slider-track-premium">
-                            <input
-                              type="range"
-                              min="0"
-                              max="1"
-                              step="0.01"
-                              value={displayVolume}
-                              onChange={(e) => handleVolumeChange(parseFloat(e.target.value))}
-                              onPointerDown={(e) => e.stopPropagation()}
-                              onClick={(e) => e.stopPropagation()}
-                              className="premium-slider"
-                            />
-                            <div className="slider-progress-fill" style={{ width: `${displayVolume * 100}%` }} />
-                          </div>
-                          <button className="volume-end-btn" onClick={(e) => { e.stopPropagation(); handleVolumeChange(1); }} onPointerDown={(e) => e.stopPropagation()} aria-label={t("cc.volume")}>
-                            <VolumeHighIcon size={16} style={{ opacity: 0.65 }} />
-                          </button>
-                        </div>
+                        <ProgressRow info={mediaInfo} isPlaying={isPlaying} />
                       </div>
 
+                    </div>
+                    {showLyrics && <LyricsPanel info={mediaInfo} isPlaying={isPlaying} />}
                     </div>
                     )}
                   </motion.div>
@@ -2556,7 +2579,7 @@ function App() {
                         ) : (
                           <motion.div
                             key="standard-view"
-                            className="main-row-inner"
+                            className={`main-row-inner${isMusicMode ? " music-swap" : ""}`}
                             initial={{ opacity: 0 }}
                             animate={{ opacity: 1 }}
                             exit={{ opacity: 0 }}
