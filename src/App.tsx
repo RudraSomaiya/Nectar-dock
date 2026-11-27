@@ -579,9 +579,18 @@ function App() {
   const [nectarMode, setNectarMode] = useState<'music' | 'calendar' | 'command-center' | 'status' | 'shelf' | 'agent'>('status');
   const [tourActive, setTourActive] = useState(false);
 
+  const [settingsMusicModeEnabled, setSettingsMusicModeEnabled] = useState(() => localStorage.getItem("nectar-music-mode-enabled") !== "false");
+  const [mediaLayout, setMediaLayout] = useState<'classic' | 'compact'>(() => (localStorage.getItem("nectar-media-layout") as 'classic' | 'compact') || 'classic');
+  // Lyrics: the player can open a lyrics side panel; pinning shrinks it to one live lyric line on hover.
+  const [showLyrics, setShowLyrics] = useState(() => localStorage.getItem("gizmo-lyrics-open") === "true");
+  const [lyricsPinned, setLyricsPinned] = useState(() => localStorage.getItem("gizmo-lyrics-pinned") === "true");
+  const setLyricsOpen = (open: boolean) => { setShowLyrics(open); localStorage.setItem("gizmo-lyrics-open", String(open)); };
+  const setPinned = (pinned: boolean) => { setLyricsPinned(pinned); localStorage.setItem("gizmo-lyrics-pinned", String(pinned)); };
+  // Lyrics open or pinned: the music view stays on screen, also in smart / peek mode, until you turn it off.
+  const musicStayOpen = mediaInfo.has_media && nectarMode === 'music' && settingsMusicModeEnabled && (lyricsPinned || (showLyrics && mediaLayout !== 'compact'));
   const isAnyInteraction = isHovered || isNotchHovered || isEdgeHovered;
   const isHidden = hotkeyHidden || ((notchMode === 'smart' || notchMode === 'peek') && isFullscreen) ||
-    (!startupAnimating && !tourActive && !(agentActivity && isNotchWindow) && !(voice && isNotchWindow) && (
+    (!startupAnimating && !tourActive && !(agentActivity && isNotchWindow) && !(voice && isNotchWindow) && !(musicStayOpen && isNotchWindow) && (
       (notchMode === 'smart' && isOverlapped && interactionState === 'none') ||
       (notchMode === 'peek' && interactionState === 'none' && !eventPeek)
     ));
@@ -739,7 +748,6 @@ function App() {
   const [datePosition, setDatePosition] = useState<NotchDatePosition>(() => parseNotchDatePosition(localStorage.getItem("nectar-notch-date-position")));
   const [dateText, setDateText] = useState("");
   const productivityEnabled = settingsCalendarEnabled || showClockColumn;
-  const [settingsMusicModeEnabled, setSettingsMusicModeEnabled] = useState(() => localStorage.getItem("nectar-music-mode-enabled") !== "false");
   const [settingsMusicCompactNotch, setSettingsMusicCompactNotch] = useState(() => localStorage.getItem("nectar-music-compact-notch") !== "false");
   const [settingsScrollVolume, setSettingsScrollVolume] = useState(() => localStorage.getItem("nectar-notch-scroll-volume") === "true");
   const [reversePanelScroll, setReversePanelScroll] = useState(() => localStorage.getItem("nectar-notch-scroll-direction") === "up");
@@ -762,12 +770,6 @@ function App() {
   const [settingsCompactGlowEnabled, setSettingsCompactGlowEnabled] = useState(() => localStorage.getItem("nectar-media-compact-glow-enabled") !== "false");
   const [settingsArtworkTheme, setSettingsArtworkTheme] = useState(() => localStorage.getItem("nectar-media-artwork-theme") === "true");
   const [settingsCornersEnabled, setSettingsCornersEnabled] = useState(() => localStorage.getItem("nectar-corners-enabled") === "true");
-  const [mediaLayout, setMediaLayout] = useState<'classic' | 'compact'>(() => (localStorage.getItem("nectar-media-layout") as 'classic' | 'compact') || 'classic');
-  // Lyrics: the player can open a lyrics side panel; pinning shrinks it to one live lyric line on hover.
-  const [showLyrics, setShowLyrics] = useState(() => localStorage.getItem("gizmo-lyrics-open") === "true");
-  const [lyricsPinned, setLyricsPinned] = useState(() => localStorage.getItem("gizmo-lyrics-pinned") === "true");
-  const setLyricsOpen = (open: boolean) => { setShowLyrics(open); localStorage.setItem("gizmo-lyrics-open", String(open)); };
-  const setPinned = (pinned: boolean) => { setLyricsPinned(pinned); localStorage.setItem("gizmo-lyrics-pinned", String(pinned)); };
   const [compactVolumeExpanded, setCompactVolumeExpanded] = useState(false);
 
   // Album-art color grading: extract the palette once per artwork URL and cache
@@ -1413,13 +1415,14 @@ function App() {
   // Skip if user manually scrolled to music mode
   useEffect(() => {
     let timer: any;
-    if (!isPlaying && nectarMode === 'music' && !manualMusicRef.current) {
+    // Lyrics open or pinned keeps the player up, paused or not, until lyrics are turned off.
+    if (!isPlaying && nectarMode === 'music' && !manualMusicRef.current && !showLyrics && !lyricsPinned) {
       timer = setTimeout(() => {
         setNectarMode('status');
       }, 5000);
     }
     return () => clearTimeout(timer);
-  }, [isPlaying, nectarMode]);
+  }, [isPlaying, nectarMode, showLyrics, lyricsPinned]);
 
   useEffect(() => {
     if (!productivityEnabled && nectarMode === 'calendar') {
@@ -2100,7 +2103,6 @@ function App() {
   // Music mode shows any time we have media info (playing or paused) and music mode setting is enabled
   const isMusicMode = mediaInfo.has_media && nectarMode === 'music' && settingsMusicModeEnabled;
   // Lyrics open (or pinned) keeps the music view up after the mouse leaves; only the buttons close it.
-  const musicStayOpen = isMusicMode && (lyricsPinned || (showLyrics && mediaLayout !== 'compact'));
 
   // Second clock beside the time
   const showDualClock = settingsDualClockEnabled && !settingsLegacyMode && dualTime !== "";
