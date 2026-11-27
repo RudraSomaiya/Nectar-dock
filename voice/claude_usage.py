@@ -1,4 +1,4 @@
-"""Claude plan usage (5-hour and weekly limits) for Nectar's "Claude usage" widget.
+"""Claude plan usage (5-hour and weekly limits) for Gizmo's "Claude usage" widget.
 
 Uses the sign-in Claude Code keeps in ~/.claude/.credentials.json and asks Anthropic's usage
 endpoint, the same numbers Claude Code's /usage shows. The token never leaves this PC except to

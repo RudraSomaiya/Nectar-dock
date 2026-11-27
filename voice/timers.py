@@ -104,7 +104,7 @@ def cancel(which="all"):
 
 
 def current_countdown():
-    """Seconds left on the soonest running countdown (for re-showing it after Nectar restarts)."""
+    """Seconds left on the soonest running countdown (for re-showing it after Gizmo restarts)."""
     with _lock:
         left = [t["ends"] - time.time() for t in _timers.values() if t["kind"] == "timer" and t.get("paused") is None]
     left = [x for x in left if x > 1]

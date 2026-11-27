@@ -100,7 +100,7 @@ const fileOf = (p: string) =>
 const isIdentifier = (p: string) => !p.includes('/') && !p.includes('\\');
 
 const isNectarWindow = (app: { name: string; path: string }) =>
-  app.path.toLowerCase().includes('nectar.exe') || app.name.toLowerCase() === 'nectar';
+  ['nectar.exe', 'gizmo.exe'].some((e) => app.path.toLowerCase().includes(e)) || ['nectar', 'gizmo'].includes(app.name.toLowerCase());
 
 const NECTAR_MENU_IDS = ["calendar", "settings", "taskmgr", "restart", "clearicons", "quit"];
 

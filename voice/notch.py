@@ -1,8 +1,8 @@
-"""Talk to Nectar's notch through its local API (127.0.0.1 + token in agent.json).
+"""Talk to Gizmo's notch through its local API (127.0.0.1 + token in agent.json).
 
-/voice drives the voice view (listening, live transcript, result) and Nectar's own timer
+/voice drives the voice view (listening, live transcript, result) and Gizmo's own timer
 and stopwatch. /ask puts Allow / Deny in the notch for actions that need a yes.
-Everything fails quietly: if Nectar is closed, voice still works.
+Everything fails quietly: if Gizmo is closed, voice still works.
 """
 import json
 import os
@@ -58,7 +58,7 @@ def state(phase, mode="command", text="", label=None, hold_ms=None, icon=None):
     body = {"kind": "state", "state": phase, "mode": mode, "text": text[:500]}
     if label:
         body["label"] = label
-    if icon and len(icon) < 6500:  # Nectar takes up to 8 KB per message
+    if icon and len(icon) < 6500:  # Gizmo takes up to 8 KB per message
         body["icon"] = icon
     if hold_ms:
         body["hold_ms"] = hold_ms
@@ -96,7 +96,7 @@ def clear():
 
 
 def timer(action, seconds=None):
-    """Drive Nectar's countdown (it shows in the clock and as a ring). True if Nectar took it."""
+    """Drive Gizmo's countdown (it shows in the clock and as a ring). True if Gizmo took it."""
     body = {"kind": "timer", "action": action}
     if seconds:
         body["seconds"] = seconds

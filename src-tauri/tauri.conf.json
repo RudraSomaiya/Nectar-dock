@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "nectar",
+  "productName": "Gizmo",
   "version": "1.11.0",
   "identifier": "com.kua8.nectar",
   "build": {
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "nectar",
+        "title": "Gizmo",
         "width": 1920,
         "height": 420,
         "x": 0,

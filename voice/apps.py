@@ -29,7 +29,7 @@ EXE_HINTS = {"brave": "brave.exe", "chrome": "chrome.exe", "google chrome": "chr
              "calculator": "calculatorapp.exe", "settings": "systemsettings.exe", "camera": "windowscamera.exe",
              "terminal": "windowsterminal.exe", "word": "winword.exe", "excel": "excel.exe",
              "powerpoint": "powerpnt.exe", "outlook": "olk.exe", "teams": "ms-teams.exe"}
-NEVER_CLOSE = {"explorer.exe", "nectar.exe", "dwm.exe", "pythonw.exe", "python.exe", "msedgewebview2.exe"}
+NEVER_CLOSE = {"explorer.exe", "nectar.exe", "dwm.exe", "pythonw.exe", "python.exe", "gizmo.exe", "gizmovoice.exe", "gizmospeech.exe", "msedgewebview2.exe"}
 # The desktop and taskbar: sending these WM_CLOSE opens the shutdown dialog.
 SHELL_CLASSES = {"Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd"}
 

@@ -1,4 +1,4 @@
-"""Nectar Voice: hold Right Ctrl for a command, Right Alt to dictate.
+"""Gizmo: hold Right Ctrl for a command, Right Alt to dictate.
 
   pythonw core.py                  run in the background (normal use)
   python  core.py --say "open notepad"        test a command without the mic
@@ -198,7 +198,7 @@ class Voice:
 
 
 def _nectar_watch():
-    """Nectar writes a new agent.json each start; when that happens, show any running timer again."""
+    """Gizmo writes a new agent.json each start; when that happens, show any running timer again."""
     last = None
     while True:
         try:
@@ -228,7 +228,7 @@ def _single_instance():
     import winerror
     h = win32event.CreateMutex(None, False, "NectarVoiceSingleton")
     if win32api.GetLastError() == winerror.ERROR_ALREADY_EXISTS:
-        log("another Nectar Voice is already running; exiting")
+        log("another Gizmo is already running; exiting")
         sys.exit(0)
     return h
 
@@ -288,7 +288,7 @@ def main():
     import claude_usage
     claude_usage.start()
     keyboard.hook(v.on_key)
-    log(f"Nectar Voice running: hold {S['command_key']} for commands, {S['dictate_key']} to dictate")
+    log(f"Gizmo running: hold {S['command_key']} for commands, {S['dictate_key']} to dictate")
     try:
         keyboard.wait()
     finally:

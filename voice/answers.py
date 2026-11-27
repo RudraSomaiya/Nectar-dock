@@ -2,7 +2,7 @@
 
 Only short, clear answers count (the whole sentence must be one of these), so ordinary commands like
 "stop the music" never get mistaken for "no". Works for Gizmo's own questions and for Claude Code's
-permission prompts and multiple-choice questions: Nectar keeps them all and has a /answer route.
+permission prompts and multiple-choice questions: Gizmo keeps them all and has a /answer route.
 """
 import re
 
@@ -33,7 +33,7 @@ def _norm(text):
 def classify(text, asks):
     """What does this utterance answer? Returns (allow: bool, choices: list[int], ask_id) or None.
 
-    `asks` is Nectar's list of waiting questions (oldest first); the newest one gets the answer."""
+    `asks` is Gizmo's list of waiting questions (oldest first); the newest one gets the answer."""
     if not asks:
         return None
     ask = asks[-1]

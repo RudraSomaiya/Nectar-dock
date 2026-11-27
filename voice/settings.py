@@ -30,7 +30,7 @@ DEFAULTS = {
     "aliases": {"brief": "brave", "breve": "brave", "cloud": "claude", "whisper flow": "wispr flow", "whisperflow": "wispr flow",
                 "whisper blue": "wispr flow", "spare flow": "wispr flow", "valo": "valorant"},
     # Words Whisper should spell your way (names, jargon).
-    "vocabulary": ["Groq", "Nectar", "Claude", "Wispr Flow", "Brave", "Valorant"],
+    "vocabulary": ["Groq", "Gizmo", "Claude", "Wispr Flow", "Brave", "Valorant"],
     # Spoken snippets: say "insert <name>" while dictating.
     "snippets": {},
     "groq_models": ["qwen/qwen3.8-27b", "openai/gpt-oss-120b", "openai/gpt-oss-20b"],
@@ -62,7 +62,7 @@ _nectar_cache = {"mtime": None, "data": {}}
 
 
 def nectar_setting(key, default=None):
-    """A value from Nectar's settings.json (its Settings > Voice tab writes these). Re-read when it changes."""
+    """A value from Gizmo's settings.json (its Settings > Voice tab writes these). Re-read when it changes."""
     try:
         m = os.path.getmtime(NECTAR_SETTINGS)
         if m != _nectar_cache["mtime"]:

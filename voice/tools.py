@@ -230,7 +230,7 @@ def open_settings(page):
       {"seconds": N_("Length in seconds"), "label": S_("Optional name")}, ["seconds"])
 def timer(seconds, label=""):
     import notch
-    notch.timer("start", float(seconds))  # visible countdown in Nectar
+    notch.timer("start", float(seconds))  # visible countdown in Gizmo
     return timers.start_timer(float(seconds), label)  # our own ring + "Timer done" message
 
 

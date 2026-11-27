@@ -3486,6 +3486,7 @@ const PROTECTED_PROCESS_NAMES: &[&str] = &[
     "explorer.exe",
     "dwm.exe",
     "nectar.exe",
+    "gizmo.exe",
 ];
 
 #[tauri::command]
@@ -3752,7 +3753,7 @@ pub async fn export_settings_dialog(app: AppHandle) -> Result<bool, String> {
     let file_path = app
         .dialog()
         .file()
-        .set_title("Export Nectar Settings")
+        .set_title("Export Gizmo Settings")
         .set_file_name("nectar-settings.json")
         .add_filter("JSON", &["json"])
         .blocking_save_file();
@@ -3774,7 +3775,7 @@ pub async fn import_settings_dialog(app: AppHandle) -> Result<bool, String> {
     let file_path = app
         .dialog()
         .file()
-        .set_title("Import Nectar Settings")
+        .set_title("Import Gizmo Settings")
         .add_filter("JSON", &["json"])
         .blocking_pick_file();
 
