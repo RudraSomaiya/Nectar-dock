@@ -45,6 +45,9 @@ class Voice:
         self.pressed_at = 0
         self.window = {}
         self.other_key = False    # another key pressed during the hold = it was a shortcut
+        self.latched = False      # double-tapped: keeps listening until the key is tapped again
+        self.last_tap = (None, 0.0)  # (mode, time) of the last short tap, to spot a double tap
+        self.down = set()         # hotkey modes physically down (holding a key repeats its KEY_DOWN)
         self.busy = threading.Lock()
         self.keys = {}
         for key, mode in ((S["command_key"], "command"), (S["dictate_key"], "dictate")):
@@ -56,16 +59,27 @@ class Voice:
         name = (e.name or "").lower()
         if e.event_type == keyboard.KEY_DOWN:
             if name in self.keys:
+                mode = self.keys[name]
                 if self.mode is None:
-                    self.held_key = name
-                    self.start(self.keys[name])
+                    tap_mode, tap_at = self.last_tap
+                    self.latched = tap_mode == mode and time.time() - tap_at < S.get("double_tap_ms", 400) / 1000
+                    self.last_tap = (None, 0.0)
+                    self.held_key, self.down = name, {mode}
+                    self.start(mode)
+                    if self.latched:
+                        log(f"{mode} latched (double tap): tap the key again to stop")
+                elif self.latched and mode == self.mode and mode not in self.down:  # not auto-repeat
+                    self.latched = False
+                    self.finish()
                 return
             # AltGr sends a fake Ctrl, and Shift etc. don't make it a shortcut; only real keys do.
-            if self.mode is not None and name not in MODIFIERS:
+            # While latched you aren't holding anything, so other keys don't cancel it.
+            if self.mode is not None and not self.latched and name not in MODIFIERS:
                 self.other_key = True
-        elif e.event_type == keyboard.KEY_UP and self.mode is not None and name in self.keys \
-                and self.keys[name] == self.mode:
-            self.finish()
+        elif e.event_type == keyboard.KEY_UP:
+            self.down.discard(self.keys.get(name))
+            if self.mode is not None and not self.latched and name in self.keys and self.keys[name] == self.mode:
+                self.finish()
 
     def start(self, mode):
         self.mode, self.other_key, self.pressed_at = mode, False, time.time()
@@ -117,6 +131,7 @@ class Voice:
         self.pressed_at = 0  # stops the live transcript loop
         pcm = self.rec.stop()
         if self.other_key or held < S["min_hold_ms"]:
+            self.last_tap = (None, 0.0) if self.other_key else (mode, time.time())
             log(f"{mode} hold ignored ({'shortcut' if self.other_key else f'{held:.0f} ms tap'})")
             notch.clear()
             return
