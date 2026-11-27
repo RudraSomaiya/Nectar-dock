@@ -2853,6 +2853,7 @@ img {
 .voice-panel {
     position: absolute;
     inset: 0;
+    white-space: normal;  /* the notch shell is nowrap; text here must wrap (and match voiceSize's measuring) */
     z-index: 3;
     box-sizing: border-box;
     padding: 12px 18px 12px 16px;
@@ -2916,19 +2917,58 @@ img {
     50% { transform: scaleY(1); }
 }
 
-.voice-spinner {
-    width: 20px;
-    height: 20px;
+/* Loading bars: a 7 x 6 dot matrix whose columns rise and fall in a wave, blue to purple.
+   Each column's dots slide up in whole-dot steps (translate only, so the GPU compositor runs it);
+   the dots below the bottom edge are clipped. The top of each column is brightest. */
+.voice-loader {
+    --pitch: 3.6px;
+    display: flex;
+    align-items: flex-end;
+    width: calc(var(--pitch) * 7);
+    height: calc(var(--pitch) * 6);
     flex: none;
-    margin: 0 3px;
-    border-radius: 50%;
-    border: 2.5px solid rgba(255, 255, 255, 0.18);
-    border-top-color: var(--nectar-accent, #5ac8fa);
-    animation: voice-spin 0.8s linear infinite;
+    margin: 0 2px;
 }
 
-@keyframes voice-spin {
-    to { transform: rotate(360deg); }
+.voice-loader span {
+    width: var(--pitch);
+    height: 100%;
+    overflow: hidden;
+}
+
+.voice-loader i {
+    display: block;
+    height: 100%;
+    background: radial-gradient(circle, hsl(var(--hue) 95% 68%) 0.9px, transparent 1.2px) center top / var(--pitch) var(--pitch);
+    -webkit-mask: linear-gradient(#000, rgba(0, 0, 0, 0.15));
+    animation: voice-bar-rise 0.75s steps(4, jump-none) infinite alternate;
+}
+
+@keyframes voice-bar-rise {
+    from { transform: translateY(calc(var(--pitch) * 4)); }
+    to { transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .voice-loader i { animation-duration: 2s; }
+}
+
+.voice-sphere {
+    width: 28px;
+    height: 28px;
+    flex: none;
+    margin: 0 -1px;
+}
+
+/* Hidden copy of the label + text that voiceSize() measures, so the notch fits its content. */
+.voice-measure {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: max-content;
+    flex: none;
+    visibility: hidden;
+    pointer-events: none;
 }
 
 .voice-badge {
@@ -2987,6 +3027,7 @@ img {
     object-fit: contain;
 }
 
-.voice-text.notice {
-    -webkit-line-clamp: 3;
+.voice-text.notice,
+.voice-text.dictated {
+    -webkit-line-clamp: 3;  /* "Typed" just confirms what went in: keep it near the listening size */
 }
