@@ -14,6 +14,8 @@ from common import S, data_path, log
 HERE = os.path.dirname(os.path.abspath(__file__))
 PORT_FILE = data_path("stt.port")
 PYW = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
+# Named copy of pythonw (make_exe.py), so Task Manager shows "Gizmo speech engine" instead of "Python".
+SPEECH_EXE = os.path.join(HERE, ".venv", "gizmo", "GizmoSpeech.exe")
 _lock = threading.Lock()
 _proc = None
 
@@ -48,7 +50,7 @@ def ensure_started():
             os.remove(PORT_FILE)
         except FileNotFoundError:
             pass
-        exe = PYW if os.path.exists(PYW) else sys.executable
+        exe = next((e for e in (SPEECH_EXE, PYW) if os.path.exists(e)), sys.executable)
         _proc = subprocess.Popen([exe, os.path.join(HERE, "stt_worker.py")], cwd=HERE,
                                  creationflags=subprocess.CREATE_NO_WINDOW)
         log(f"stt worker started (pid {_proc.pid})")

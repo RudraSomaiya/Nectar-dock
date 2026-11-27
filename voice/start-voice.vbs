@@ -15,4 +15,7 @@ If fso.FileExists(nectar) And Not Running("nectar.exe") Then
 End If
 
 ' core.py refuses to start twice (single-instance lock), so this is safe to run again.
-sh.Run """" & here & "\.venv\Scripts\pythonw.exe"" """ & here & "\core.py""", 0, False
+' GizmoVoice.exe is a named copy of pythonw (make_exe.py) so Task Manager shows "Gizmo voice engine", not "Python".
+exe = here & "\.venv\gizmo\GizmoVoice.exe"
+If Not fso.FileExists(exe) Then exe = here & "\.venv\Scripts\pythonw.exe"
+sh.Run """" & exe & """ """ & here & "\core.py""", 0, False
