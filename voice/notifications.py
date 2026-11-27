@@ -19,7 +19,24 @@ FRIENDLY = {"whatsapp": "WhatsApp", "teams": "Teams", "discord": "Discord", "cla
             "chrome": "Chrome", "msedge": "Edge", "outlook": "Outlook", "windowslive.mail": "Mail",
             "telegram": "Telegram", "spotify": "Spotify", "slack": "Slack", "todos": "To Do", "netflix": "Netflix",
             "instagram": "Instagram", "phone": "Phone Link", "yourphone": "Phone Link", "notion": "Notion"}
-SKIP = re.compile(r"widgets|webexperience|windows\.systemtoast\.(securityandmaintenance|backgroundaccess)", re.I)
+# Claude's own toasts are skipped: its Claude Code hooks already show a notice in the notch (and those
+# show even during Do not disturb).
+SKIP = re.compile(r"widgets|webexperience|windows\.systemtoast\.(securityandmaintenance|backgroundaccess)|claude",
+                  re.I)
+
+
+def _quiet():
+    """True while Windows Do not disturb / Focus is on (WNF_SHEL_QUIETHOURS_ACTIVE_PROFILE_CHANGED:
+    0 = off, 1 = priority only (Do not disturb), 2 = alarms only)."""
+    try:
+        import ctypes
+        state, buf = ctypes.c_ulonglong(0x0D83063EA3BF1C75), ctypes.c_uint32(0)
+        size, stamp = ctypes.c_ulong(4), ctypes.c_ulong(0)
+        r = ctypes.WinDLL("ntdll").NtQueryWnfStateData(ctypes.byref(state), None, None, ctypes.byref(stamp),
+                                                       ctypes.byref(buf), ctypes.byref(size))
+        return r == 0 and buf.value != 0
+    except Exception:
+        return False
 
 
 def _app_name(aumid):
@@ -62,7 +79,7 @@ def watch(is_busy):
                     last = con.execute("select coalesce(max(Id), 0) from Notification").fetchone()[0]
                 for rid, aumid, payload in _rows(con, last):
                     last = max(last, rid)
-                    if SKIP.search(aumid or ""):
+                    if SKIP.search(aumid or "") or _quiet():  # during Do not disturb they are dropped, not saved
                         continue
                     texts = [t for t in _texts(payload) if t]
                     if texts:
