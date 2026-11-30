@@ -1140,3 +1140,25 @@ body {
 .dock.dock-floating::after {
   display: none;
 }
+
+/* macOS-style magnification (src/dockMagnify.ts sets `scale` and --lift while the pointer is on the dock).
+   Icons grow from their bottom edge, and the name / window preview above an icon rises with it. */
+.dock-icon {
+  transform-origin: 50% 100%;
+}
+
+.dock-icon-wrapper > .tooltip,
+.dock-icon-wrapper .preview-tooltip {
+  translate: 0 calc(-1 * var(--lift, 0px));
+}
+
+/* An app that is opening hops a few times, like on a Mac. Only `translate` moves, so it stays on the GPU. */
+.dock-icon.launching {
+  animation: dock-launch-bounce 0.62s 3;
+}
+
+@keyframes dock-launch-bounce {
+  0% { translate: 0 0; animation-timing-function: cubic-bezier(0.25, 0.7, 0.4, 1); }
+  45% { translate: 0 -18px; animation-timing-function: cubic-bezier(0.6, 0, 0.75, 0.3); }
+  90%, 100% { translate: 0 0; }
+}

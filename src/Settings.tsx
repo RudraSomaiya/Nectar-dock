@@ -306,6 +306,8 @@ function SettingsApp() {
               toggleDockShowDesktop={settings.toggleDockShowDesktop}
               dockRecycle={settings.dockRecycle}
               toggleDockRecycle={settings.toggleDockRecycle}
+              dockMagnify={settings.dockMagnify}
+              toggleDockMagnify={settings.toggleDockMagnify}
               dockDrives={settings.dockDrives}
               toggleDockDrive={settings.toggleDockDrive}
               hiddenDockApps={settings.hiddenDockApps}

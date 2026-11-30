@@ -69,6 +69,8 @@ interface DockTabProps {
   toggleDockShowDesktop: () => void;
   dockRecycle: boolean;
   toggleDockRecycle: () => void;
+  dockMagnify: boolean;
+  toggleDockMagnify: () => void;
   dockDrives: string[];
   toggleDockDrive: (letter: string) => void;
   hiddenDockApps: { id: string; name: string }[];
@@ -127,6 +129,8 @@ export function DockTab({
   toggleDockShowDesktop,
   dockRecycle,
   toggleDockRecycle,
+  dockMagnify,
+  toggleDockMagnify,
   dockDrives,
   toggleDockDrive,
   hiddenDockApps,
@@ -352,6 +356,13 @@ export function DockTab({
                 <SettingRow icon={Monitor} label={t("dock.showDesktop")} desc={t("dock.showDesktop.desc")}>
                   <label className="toggle-switch">
                     <input type="checkbox" checked={dockShowDesktop} onChange={toggleDockShowDesktop} />
+                    <span className="slider"></span>
+                  </label>
+                </SettingRow>
+
+                <SettingRow icon={Sparkles} label={t("dock.magnify")} desc={t("dock.magnify.desc")}>
+                  <label className="toggle-switch">
+                    <input type="checkbox" checked={dockMagnify} onChange={toggleDockMagnify} />
                     <span className="slider"></span>
                   </label>
                 </SettingRow>

@@ -178,6 +178,7 @@ export function useSettings() {
   const [dockRecycle, setDockRecycle] = useState(
     () => localStorage.getItem("nectar-dock-recycle-enabled") === "true"
   );
+  const [dockMagnify, setDockMagnify] = useState(() => localStorage.getItem("gizmo-dock-magnify") !== "false");
   const [dockMenuItems, setDockMenuItems] = useState<string[]>(() => parseMenuItems(localStorage.getItem("nectar-dock-menu-items")));
   const [dockIndicator, setDockIndicator] = useState(() => localStorage.getItem("nectar-dock-indicator") ?? "bar");
   const [panelScrollDirection, setPanelScrollDirection] = useState(() => localStorage.getItem("nectar-notch-scroll-direction") ?? "down");
@@ -334,6 +335,7 @@ export function useSettings() {
       apply(getVal("nectar-panel-order"), setPanelOrder, (v) => parsePanelOrder(v));
       apply(getVal("nectar-cc-layout"), setCcLayout, (v) => parseCcLayout(v));
       apply(getVal("nectar-dock-recycle-enabled"), setDockRecycle, readBool);
+      apply(getVal("gizmo-dock-magnify"), setDockMagnify, (v) => v !== "false");
       apply(getVal("nectar-week-start"), setWeekStart, (v) => v ?? "auto");
       apply(getVal("nectar-notch-scroll-direction"), setPanelScrollDirection, (v) => v);
       apply(getVal("nectar-dock-indicator"), setDockIndicator, (v) => v);
@@ -449,6 +451,7 @@ export function useSettings() {
     "nectar-panel-order": (v) => setPanelOrder(parsePanelOrder(v === null ? null : String(v))),
     "nectar-cc-layout": (v) => setCcLayout(parseCcLayout(v === null ? null : String(v))),
     "nectar-dock-recycle-enabled": setDockRecycle,
+    "gizmo-dock-magnify": (v) => setDockMagnify(v !== false && v !== "false"),
     "nectar-week-start": (v) => setWeekStart(String(v)),
     "nectar-notch-scroll-direction": (v) => setPanelScrollDirection(String(v)),
     "nectar-dock-indicator": (v) => setDockIndicator(String(v)),
@@ -918,6 +921,12 @@ export function useSettings() {
     const next = !dockTaskView;
     setDockTaskView(next);
     saveSetting("nectar-dock-taskview-enabled", String(next));
+  };
+
+  const toggleDockMagnify = () => {
+    const next = !dockMagnify;
+    setDockMagnify(next);
+    saveSetting("gizmo-dock-magnify", String(next));
   };
 
   const toggleDockRecycle = () => {
@@ -1434,6 +1443,8 @@ export function useSettings() {
     resetCcLayout,
     dockRecycle,
     toggleDockRecycle,
+    dockMagnify,
+    toggleDockMagnify,
     dockDrives,
     toggleDockDrive,
     weekStart,

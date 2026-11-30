@@ -1,3 +1,4 @@
+import { attachMagnify, bounceIcon } from "./dockMagnify";
 import { useState, useEffect, useLayoutEffect, useMemo, useRef, memo } from 'react';
 import { motion, AnimatePresence, Reorder, useIsPresent } from 'framer-motion';
 import { invoke } from '@tauri-apps/api/core';
@@ -193,6 +194,8 @@ const ICON_VARIANTS = {
   drag: { y: -10, scale: 1.1, opacity: 0.8, transition: ICON_SPRING },
   tap: { scale: 0.95, transition: ICON_SPRING }
 };
+// With magnification on, the swell is the hover effect, so the hover lift is left out.
+const ICON_VARIANTS_MAGNIFY = { ...ICON_VARIANTS, hover: ICON_VARIANTS.idle, tap: { scale: 0.9, transition: ICON_SPRING } };
 
 function SearchIcon() {
   return (
@@ -559,6 +562,7 @@ const Dock = memo(function Dock() {
   const [dockTaskView, setDockTaskView] = useState(() => localStorage.getItem("nectar-dock-taskview-enabled") === "true");
   const [dockShowDesktop, setDockShowDesktop] = useState(() => localStorage.getItem("nectar-dock-show-desktop-corner") === "true");
   const [dockRecycle, setDockRecycle] = useState(() => localStorage.getItem("nectar-dock-recycle-enabled") === "true");
+  const [dockMagnify, setDockMagnify] = useState(() => localStorage.getItem("gizmo-dock-magnify") !== "false");
   const [dockDrives, setDockDrives] = useState<string[]>(() => parseDrives(localStorage.getItem("nectar-dock-drives")));
   const [hiddenApps, setHiddenApps] = useState<HiddenApp[]>(() => parseHiddenApps(localStorage.getItem("nectar-dock-hidden-apps")));
   const [menuItems, setMenuItems] = useState<string[]>(() => parseMenuItems(localStorage.getItem("nectar-dock-menu-items")));
@@ -783,6 +787,7 @@ const Dock = memo(function Dock() {
       setDockTaskView(getVal("nectar-dock-taskview-enabled", "false") === "true");
       setDockShowDesktop(getVal("nectar-dock-show-desktop-corner", "false") === "true");
       setDockRecycle(getVal("nectar-dock-recycle-enabled", "false") === "true");
+      setDockMagnify(getVal("gizmo-dock-magnify", "true") !== "false");
       setDockDrives(parseDrives(getVal("nectar-dock-drives", "[]")));
       setHiddenApps(parseHiddenApps(getVal("nectar-dock-hidden-apps", "[]")));
       setMenuItems(parseMenuItems(getVal("nectar-dock-menu-items")));
@@ -873,6 +878,7 @@ const Dock = memo(function Dock() {
       "nectar-dock-taskview-enabled": setDockTaskView,
       "nectar-dock-show-desktop-corner": setDockShowDesktop,
       "nectar-dock-recycle-enabled": setDockRecycle,
+      "gizmo-dock-magnify": (v) => setDockMagnify(v !== false && v !== "false"),
       "nectar-dock-drives": (v) => setDockDrives(parseDrives(v)),
       "nectar-dock-hidden-apps": (v) => setHiddenApps(parseHiddenApps(v)),
       "nectar-dock-menu-items": (v) => setMenuItems(parseMenuItems(v)),
@@ -1046,6 +1052,7 @@ const Dock = memo(function Dock() {
   };
 
   const handleAppClick = async (app: AppInfo) => {
+    if (!app.is_running && app.path !== 'start') bounceIcon(dockRef.current, itemKey(app));
     try {
       if (app.path === 'start') {
         await invoke('open_app', { appName: 'start' });
@@ -1397,6 +1404,16 @@ const Dock = memo(function Dock() {
     invoke('set_dock_dragging', { dragging: isDragging }).catch(() => {});
   }, [isDragging]);
 
+  // macOS-style magnification while the pointer is on the open dock (off while dragging icons).
+  const scaleRef = useRef(scale);
+  scaleRef.current = scale;
+  useEffect(() => {
+    const dock = dockRef.current;
+    if (!dock || !dockMagnify || !isExpanded || isDragging) return;
+    return attachMagnify(dock, () => scaleRef.current);
+  }, [dockMagnify, isExpanded, isDragging]);
+  const iconVariants = dockMagnify ? ICON_VARIANTS_MAGNIFY : ICON_VARIANTS;
+
   useEffect(() => {
     const handleBlur = () => {
       closeMenu();
@@ -1580,7 +1597,7 @@ const Dock = memo(function Dock() {
       {(!dockPreviewEnabled || hoveredApp === id) && <div className="tooltip">{label}</div>}
       <motion.div
         className="dock-icon"
-        variants={ICON_VARIANTS}
+        variants={iconVariants}
         animate={pressedApp === id ? "tap" : (hoveredApp === id ? "hover" : "idle")}
         onPointerDown={() => setPressedApp(id)}
         onPointerUp={() => setPressedApp(null)}
@@ -1661,7 +1678,7 @@ const Dock = memo(function Dock() {
                   )}
                   <motion.div 
                     className="dock-icon"
-                    variants={ICON_VARIANTS}
+                    variants={iconVariants}
                     animate={pressedApp === itemKey(startItem) ? "tap" : (hoveredApp === itemKey(startItem) ? "hover" : "idle")}
                     onPointerDown={() => setPressedApp(itemKey(startItem))}
                     onPointerUp={() => setPressedApp(null)}
@@ -1692,7 +1709,7 @@ const Dock = memo(function Dock() {
                   )}
                   <motion.div
                     className="dock-icon"
-                    variants={ICON_VARIANTS}
+                    variants={iconVariants}
                     animate={pressedApp === 'search' ? "tap" : (hoveredApp === 'search' ? "hover" : "idle")}
                     onPointerDown={() => setPressedApp('search')}
                     onPointerUp={() => setPressedApp(null)}
@@ -1721,7 +1738,7 @@ const Dock = memo(function Dock() {
                   )}
                   <motion.div
                     className="dock-icon"
-                    variants={ICON_VARIANTS}
+                    variants={iconVariants}
                     animate={pressedApp === 'calendar' ? "tap" : (hoveredApp === 'calendar' ? "hover" : "idle")}
                     onPointerDown={() => setPressedApp('calendar')}
                     onPointerUp={() => setPressedApp(null)}
@@ -1818,7 +1835,7 @@ const Dock = memo(function Dock() {
                 )}
                 <motion.div 
                   className="dock-icon"
-                  variants={ICON_VARIANTS}
+                  variants={iconVariants}
                   animate={pressedApp === itemKey(app) ? "tap" : (isDragging && !app.is_pinned ? "idle" : (hoveredApp === itemKey(app) && !isDragging ? "hover" : "idle"))}
                   whileDrag="drag"
                   onPointerDown={() => setPressedApp(itemKey(app))}
@@ -1903,7 +1920,7 @@ const Dock = memo(function Dock() {
                       )}
                       <motion.div
                         className="dock-icon"
-                        variants={ICON_VARIANTS}
+                        variants={iconVariants}
                         animate={pressedApp === itemKey(app) ? "tap" : (isDragging && app.is_pinned ? "idle" : (hoveredApp === itemKey(app) && !isDragging ? "hover" : "idle"))}
                         whileDrag="drag"
                         onPointerDown={() => setPressedApp(itemKey(app))}
@@ -1984,7 +2001,7 @@ const Dock = memo(function Dock() {
                       )}
                       <motion.div
                         className="dock-icon"
-                        variants={ICON_VARIANTS}
+                        variants={iconVariants}
                         animate={pressedApp === itemKey(app) ? "tap" : (hoveredApp === itemKey(app) && !isDragging ? "hover" : "idle")}
                         whileDrag="drag"
                         onPointerDown={() => setPressedApp(itemKey(app))}

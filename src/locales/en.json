@@ -157,6 +157,8 @@
   "dock.tray.desc": "Show the button that opens hidden tray icons",
   "dock.taskView": "Task View Icon",
   "dock.taskView.desc": "Show a Task View button next to Start",
+  "dock.magnify": "Magnification",
+  "dock.magnify.desc": "Icons near the pointer grow, like the dock on a Mac",
   "dock.recycleBin": "Recycle Bin",
   "dock.recycleBin.desc": "Show the Recycle Bin in the dock",
   "dock.drive": "Drive {letter}:",
