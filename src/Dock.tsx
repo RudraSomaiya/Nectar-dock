@@ -182,7 +182,7 @@ const ITEM_ENTRY_TRANSITION = {
   opacity: { duration: 0.15, delay: 0.15 },
   scale: { type: 'spring' as const, stiffness: 400, damping: 25, delay: 0.15 }
 };
-const DOCK_SPRING = { type: "spring", stiffness: 250, damping: 28, mass: 0.8 } as const;
+const DOCK_SPRING = { type: "spring", stiffness: 260, damping: 21, mass: 0.8 } as const;
 const ITEM_INITIAL = { opacity: 0, scale: 0 };
 const ITEM_ANIMATE = { opacity: 1, scale: 1 };
 const ITEM_EXIT = { opacity: 0, scale: 0 };
