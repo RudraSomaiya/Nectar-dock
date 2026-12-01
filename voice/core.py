@@ -287,6 +287,8 @@ def main():
     notifications.start(lambda: v.mode is not None or v.busy.locked())
     import claude_usage
     claude_usage.start()
+    import progress
+    progress.start()  # downloads / copies / installs in the notch
     keyboard.hook(v.on_key)
     log(f"Gizmo running: hold {S['command_key']} for commands, {S['dictate_key']} to dictate")
     try:
