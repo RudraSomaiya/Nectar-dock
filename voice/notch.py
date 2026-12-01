@@ -95,11 +95,14 @@ def clear():
     state("idle")
 
 
-def timer(action, seconds=None):
-    """Drive Gizmo's countdown (it shows in the clock and as a ring). True if Gizmo took it."""
+def timer(action, seconds=None, label=None):
+    """Drive Gizmo's countdown (the bubble with a ring beside the notch; `label` names a reminder).
+    True if Gizmo took it."""
     body = {"kind": "timer", "action": action}
     if seconds:
         body["seconds"] = seconds
+    if label:
+        body["label"] = label[:60]
     return _send(body)
 
 

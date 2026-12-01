@@ -226,11 +226,11 @@ def open_settings(page):
 
 
 # ---- timers -------------------------------------------------------------------------------
-@tool("timer", "timers", "Start a countdown timer (shown in the notch clock with a progress ring).",
+@tool("timer", "timers", "Start a countdown timer (shown in a bubble with a progress ring beside the notch).",
       {"seconds": N_("Length in seconds"), "label": S_("Optional name")}, ["seconds"])
 def timer(seconds, label=""):
     import notch
-    notch.timer("start", float(seconds))  # visible countdown in Gizmo
+    notch.timer("start", float(seconds), label)  # visible countdown in Gizmo
     return timers.start_timer(float(seconds), label)  # our own ring + "Timer done" message
 
 
@@ -248,6 +248,10 @@ def pause_timer(pause=True):
 def reminder(text, seconds=None, at=None):
     if not seconds and not at:
         return "When should I remind you?"
+    import notch
+    left = float(seconds) if seconds else timers.seconds_until(at)
+    if left <= 12 * 3600:  # the bubble counts it down, with the reminder's text on hover
+        notch.timer("start", left, text)
     return timers.remind(text, float(seconds) if seconds else None, at)
 
 

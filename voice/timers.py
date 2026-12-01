@@ -63,15 +63,21 @@ def start_timer(seconds, label=""):
     return f"Timer set for {_fmt(seconds)}{' (' + label + ')' if label else ''}."
 
 
+def seconds_until(at):
+    """Seconds from now to the next 'HH:MM' (24 h), today or tomorrow."""
+    h, m = (int(x) for x in at.split(":")[:2])
+    now = dt.datetime.now()
+    when = now.replace(hour=h, minute=m, second=0, microsecond=0)
+    if when <= now:
+        when += dt.timedelta(days=1)
+    return (when - now).total_seconds()
+
+
 def remind(text, seconds=None, at=None):
     """Remind in `seconds`, or at a clock time 'HH:MM' (24 h) today/tomorrow."""
     if at:
-        h, m = (int(x) for x in at.split(":")[:2])
-        now = dt.datetime.now()
-        when = now.replace(hour=h, minute=m, second=0, microsecond=0)
-        if when <= now:
-            when += dt.timedelta(days=1)
-        seconds = (when - now).total_seconds()
+        seconds = seconds_until(at)
+        when = dt.datetime.now() + dt.timedelta(seconds=seconds)
         _schedule(seconds, text, "reminder")
         return f"I'll remind you at {when.strftime('%I:%M %p').lstrip('0')}: {text}."
     _schedule(seconds, text, "reminder")
