@@ -19,10 +19,9 @@ FRIENDLY = {"whatsapp": "WhatsApp", "teams": "Teams", "discord": "Discord", "cla
             "chrome": "Chrome", "msedge": "Edge", "outlook": "Outlook", "windowslive.mail": "Mail",
             "telegram": "Telegram", "spotify": "Spotify", "slack": "Slack", "todos": "To Do", "netflix": "Netflix",
             "instagram": "Instagram", "phone": "Phone Link", "yourphone": "Phone Link", "notion": "Notion"}
-# Claude's own toasts are skipped: its Claude Code hooks already show a notice in the notch (and those
-# show even during Do not disturb).
-SKIP = re.compile(r"widgets|webexperience|windows\.systemtoast\.(securityandmaintenance|backgroundaccess)|claude",
-                  re.I)
+# Claude's own toasts are shown (they name the chat and sum up what finished); its Claude Code hooks
+# only play a sound in the notch, so there is one notice per finished task.
+SKIP = re.compile(r"widgets|webexperience|windows\.systemtoast\.(securityandmaintenance|backgroundaccess)", re.I)
 
 
 def _quiet():
