@@ -25,9 +25,9 @@ export const soundKey = (state: SoundState) => `nectar-agent-sound-${state}`;
 export function stateSoundOn(state: SoundState) {
   try {
     const value = localStorage.getItem(soundKey(state));
-    return value === null ? state !== "done" : value === "true";
+    return value === null ? true : value === "true";
   } catch {
-    return state !== "done";
+    return true;
   }
 }
 

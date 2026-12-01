@@ -3169,3 +3169,206 @@ img {
 }
 
 .pinned-viz { flex: none; opacity: 0.85; }
+
+/* ---- Timer bubble: a small black circle beside the notch (src/components/TimerBubble.tsx) ---------- */
+.nectar-anchor {
+  position: relative;
+  display: flex;
+  justify-content: center;
+}
+
+.timer-bubble {
+  position: absolute;
+  left: calc(100% + 10px);
+  top: 3px;
+  height: 30px;
+  min-width: 30px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-right: 0;
+  background: var(--nectar-bg, rgba(0, 0, 0, 0.92));
+  color: var(--nectar-text, #fff);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  pointer-events: auto;
+  cursor: default;
+  white-space: nowrap;
+  transform-origin: left center;
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.timer-bubble.open { padding-right: 6px; }
+
+.timer-ring {
+  position: relative;
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+}
+
+.timer-ring-svg {
+  position: absolute;
+  inset: 0;
+  transform: rotate(-90deg);
+}
+
+.timer-ring-track {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.14);
+  stroke-width: 2.6;
+}
+
+.timer-ring-fill {
+  fill: none;
+  stroke: #4ade80;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 1s linear, stroke 0.3s ease;
+}
+
+.timer-bubble.paused .timer-ring-fill { stroke: #fbbf24; }
+.timer-bubble.finished .timer-ring-fill { stroke: #4ade80; }
+.timer-ring-icon { opacity: 0.85; }
+
+/* Done: a happy wobble and a soft green glow until you click it away. */
+.timer-bubble.finished {
+  animation: timer-done-glow 1.2s ease-in-out infinite;
+}
+.timer-bubble.finished .timer-ring {
+  animation: timer-done-wobble 1.2s cubic-bezier(0.34, 1.56, 0.64, 1) infinite;
+}
+@keyframes timer-done-glow {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.0), 0 6px 18px rgba(0, 0, 0, 0.35); }
+  50% { box-shadow: 0 0 14px 2px rgba(74, 222, 128, 0.55), 0 6px 18px rgba(0, 0, 0, 0.35); }
+}
+@keyframes timer-done-wobble {
+  0%, 60%, 100% { rotate: 0deg; scale: 1; }
+  15% { rotate: -14deg; scale: 1.12; }
+  30% { rotate: 12deg; }
+  45% { rotate: -6deg; }
+}
+
+.timer-detail {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.timer-label {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 500;
+  opacity: 0.75;
+}
+
+.timer-btn {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: none;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.12);
+  color: inherit;
+  cursor: pointer;
+  transition: background 0.15s ease, scale 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.timer-btn:hover { background: rgba(255, 255, 255, 0.24); scale: 1.12; }
+.timer-btn:active { scale: 0.9; }
+
+/* Odometer digits: each slot clips its digit so a new one can roll in from above or below. */
+.rolling-digits {
+  display: inline-flex;
+  line-height: 1.15em;
+  height: 1.15em;
+}
+.rolling-slot {
+  position: relative;
+  display: inline-block;
+  overflow: hidden;
+  height: 1.15em;
+  min-width: 0.62em;
+  text-align: center;
+}
+.rolling-slot.sep { min-width: 0.3em; }
+.rolling-slot.txt { min-width: 0; white-space: pre; }
+.rolling-slot > span { display: inline-block; }
+
+/* ---- Live progress (downloads / copies / installs; src/components/ProgressStrip.tsx) ------------ */
+.progress-strip {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 4px;
+  height: 3px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+  transform-origin: center;
+  pointer-events: auto;
+  z-index: 3;
+}
+
+.progress-strip-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #60a5fa, #a78bfa);
+  transform-origin: left center;
+}
+
+.progress-strip.done .progress-strip-fill { background: #4ade80; }
+
+/* No percent known: a soft light sweeps along the bar. */
+.progress-strip.busy::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 40%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, transparent, #93c5fd, transparent);
+  animation: progress-sweep 1.3s ease-in-out infinite;
+}
+
+@keyframes progress-sweep {
+  from { translate: -100% 0; }
+  to { translate: 260% 0; }
+}
+
+.progress-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(96, 165, 250, 0.18);
+  color: #93c5fd;
+}
+
+.progress-icon.done {
+  background: rgba(74, 222, 128, 0.2);
+  color: #4ade80;
+}
+
+.progress-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: #bfdbfe;
+}
+
+.progress-more {
+  font-style: normal;
+  font-size: 10px;
+  opacity: 0.6;
+}

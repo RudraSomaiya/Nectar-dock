@@ -14,7 +14,8 @@ export interface VoiceState {
 export type VoiceEvent =
   | { kind: "claude-usage"; state?: undefined; action?: undefined; [k: string]: unknown }
   | { kind: "level"; values: number[]; state?: undefined; action?: undefined }
-  | { kind: "timer"; action: "start" | "reset" | "pause" | "resume"; seconds?: number; state?: undefined }
+  | { kind: "progress"; items: unknown[]; state?: undefined; action?: undefined }
+  | { kind: "timer"; action: "start" | "reset" | "pause" | "resume"; seconds?: number; label?: string; state?: undefined }
   | { kind: "stopwatch"; action: "start" | "stop" | "reset"; state?: undefined }
   | { kind?: "state"; state?: VoicePhase | "idle"; mode?: "command" | "dictate"; text?: string; label?: string; icon?: string; hold_ms?: number; action?: undefined };
 

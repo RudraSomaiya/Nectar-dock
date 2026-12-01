@@ -15,7 +15,7 @@ import { useSettingsSync } from "./hooks/useSettingsSync";
 import { useTrailingThrottle } from "./hooks/useTrailingThrottle";
 import { useCaldav } from "./hooks/useCaldav";
 import { NotchCalendar } from "./components/NotchCalendar";
-import { NotchClock, StopwatchReadout } from "./components/NotchClock";
+import { NotchClock } from "./components/NotchClock";
 import { MediaSourceButton, type MediaSession } from "./components/MediaSourceButton";
 import { ConnectionsView } from "./components/ConnectionsView";
 import { NotchTour, TOUR_STEPS } from "./components/NotchTour";
@@ -23,10 +23,11 @@ import { useStopwatch } from "./hooks/useStopwatch";
 import { t as translate, useT } from "./i18n";
 import { NotchShelf, useShelf } from "./components/NotchShelf";
 import { parseCcLayout, parsePanelOrder, resolveCcLayout, type CcKind } from "./panelOrder";
-import { NotchProgressBorder } from "./components/NotchProgressBorder";
+import { TimerBubble } from "./components/TimerBubble";
+import { ProgressIcon, ProgressStrip, ProgressValue, type ProgressItem } from "./components/ProgressStrip";
 import { SurfaceShape } from "./components/SurfaceShape";
 import { playAgentSound } from "./agentSounds";
-import { AgentLeft, AgentDot, AgentPanel, type AgentActivity } from "./components/AgentStatus";
+import { AgentPanel, type AgentActivity } from "./components/AgentStatus";
 import { VoicePanel, voiceSize, type VoiceEvent, type VoiceState } from "./components/VoicePanel";
 import type { WidgetConfig } from "./components/StatusWidgetConfig";
 import {
@@ -72,9 +73,9 @@ import {
 import { LyricsPanel, LyricTicker, ProgressRow } from "./components/MusicLyrics";
 import { setVisibleInterval } from "./hooks/visibleInterval";
 
-// One critically damped spring for the notch's width, height and corners, so the shape settles
-// together without overshooting or wobbling.
-const SHELL_SPRING = { type: "spring", stiffness: 400, damping: 40 } as const;
+// One spring for the notch's width, height and corners, so the shape moves together. Slightly
+// under-damped: it overshoots a hair and settles, a soft bounce rather than a wobble.
+const SHELL_SPRING = { type: "spring", stiffness: 420, damping: 30 } as const;
 
 // Timer chime, synthesized with Web Audio so there's no asset. The context is made on the
 // Start click so autoplay lets it play when the timer ends.
@@ -556,9 +557,15 @@ function App() {
   const [isNotchHovered, setIsNotchHovered] = useState(false);
   const [agentActivity, setAgentActivity] = useState<AgentActivity | null>(null);
   const [voice, setVoice] = useState<VoiceState | null>(null);
-  const agentNoticeKey = useRef('');
   const voiceClearRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const progressDoneRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [voiceLevels, setVoiceLevels] = useState<number[]>([]);
+  // Downloads / copies / installs running right now (voice/progress.py), and a short "done" after.
+  const [progressItems, setProgressItems] = useState<ProgressItem[]>([]);
+  const [progressDone, setProgressDone] = useState(false);
+  const progressActive = isNotchWindow && (progressItems.length > 0 || progressDone);
+  // A timer or stopwatch bubble is showing (set further down, where the timer lives).
+  const [timerBubbleUp, setTimerBubbleUp] = useState(false);
   // Claude plan usage, pushed by voice/claude_usage.py every few minutes.
   const [claudeUsage, setClaudeUsage] = useState<{ five_hour?: number; seven_day?: number; five_hour_resets?: string; seven_day_resets?: string; status?: string } | null>(null);
   const [agentPicks, setAgentPicks] = useState<{ id: number; choices: number[] }>({ id: 0, choices: [] });
@@ -590,7 +597,7 @@ function App() {
   const musicStayOpen = mediaInfo.has_media && nectarMode === 'music' && settingsMusicModeEnabled && (lyricsPinned || (showLyrics && mediaLayout !== 'compact'));
   const isAnyInteraction = isHovered || isNotchHovered || isEdgeHovered;
   const isHidden = hotkeyHidden || ((notchMode === 'smart' || notchMode === 'peek') && isFullscreen) ||
-    (!startupAnimating && !tourActive && !(agentActivity && isNotchWindow) && !(voice && isNotchWindow) && !(musicStayOpen && isNotchWindow) && (
+    (!startupAnimating && !tourActive && !(agentActivity?.ask && isNotchWindow) && !(voice && isNotchWindow) && !(musicStayOpen && isNotchWindow) && !progressActive && !(timerBubbleUp && isNotchWindow) && (
       (notchMode === 'smart' && isOverlapped && interactionState === 'none') ||
       (notchMode === 'peek' && interactionState === 'none' && !eventPeek)
     ));
@@ -622,7 +629,10 @@ function App() {
     let lastSent = "";
     const updateRect = () => {
       if (nectarRef.current && isNotchWindow) {
-        const rect = nectarRef.current.getBoundingClientRect();
+        const shell = nectarRef.current.getBoundingClientRect();
+        // The timer bubble sits beside the notch and must be clickable too.
+        const bubble = document.querySelector('.timer-bubble')?.getBoundingClientRect();
+        const rect = bubble ? new DOMRect(Math.min(shell.left, bubble.left), shell.top, Math.max(shell.right, bubble.right + 8) - Math.min(shell.left, bubble.left), Math.max(shell.bottom, bubble.bottom) - shell.top) : shell;
         const card = tourActive ? document.querySelector('.tour-bar')?.getBoundingClientRect() : undefined;
         const left = card ? Math.min(rect.left, card.left) : rect.left;
         const right = card ? Math.max(rect.right, card.right) : rect.right;
@@ -733,7 +743,7 @@ function App() {
   const [settingsTimerSoundEnabled, setSettingsTimerSoundEnabled] = useState(
     () => localStorage.getItem("nectar-timer-sound-enabled") !== "false",
   );
-  const [settingsTimerProgressEnabled, setSettingsTimerProgressEnabled] = useState(
+  const [, setSettingsTimerProgressEnabled] = useState(
     () => localStorage.getItem("nectar-notch-timer-progress") !== "false",
   );
   const [settingsStopwatchEnabled, setSettingsStopwatchEnabled] = useState(
@@ -1261,8 +1271,8 @@ function App() {
   const [timerSeconds, setTimerSeconds] = useState(0);
   const [timerTotalSeconds, setTimerTotalSeconds] = useState(0);
   const [isTimerRunning, setIsTimerRunning] = useState(false);
-  const [isCompactTimerVisible, setIsCompactTimerVisible] = useState(false);
   const [isTimerFinished, setIsTimerFinished] = useState(false);
+  const [timerLabel, setTimerLabel] = useState("");  // a reminder's text ("check the oven")
   const timerIntervalRef = useRef<any>(null);
 
   const formatTimerTime = (totalSeconds: number) => {
@@ -1271,9 +1281,10 @@ function App() {
     return `${mins}:${secs.toString().padStart(2, '0')}`;
   };
 
-  const startTimerSeconds = (seconds: number) => {
+  const startTimerSeconds = (seconds: number, label = "") => {
     // Unlock audio on this click so the chime can play later.
     getTimerChimeCtx();
+    setTimerLabel(label);
     setTimerTotalSeconds(seconds);
     setTimerSeconds(seconds);
     setIsTimerRunning(true);
@@ -1294,17 +1305,15 @@ function App() {
     setTimerSeconds(0);
     setTimerTotalSeconds(0);
     setIsTimerFinished(false);
+    setTimerLabel("");
   };
 
-  const timerProgressRatio = timerTotalSeconds > 0
-    ? Math.min(1, Math.max(0, (timerTotalSeconds - timerSeconds) / timerTotalSeconds))
-    : (isTimerFinished ? 1 : 0);
-  const timerProgressPercent = Math.round(timerProgressRatio * 1000) / 10;
-  const showTimerProgressBar = settingsTimerProgressEnabled && settingsTimerEnabled && (
-    (timerTotalSeconds > 0 && (isTimerRunning || timerSeconds > 0)) || isTimerFinished
-  );
 
   const stopwatch = useStopwatch();
+  const timerBubbleKind = (timerTotalSeconds > 0 && (isTimerRunning || timerSeconds > 0)) || isTimerFinished
+    ? "timer" : stopwatch.running || stopwatch.base > 0 ? "stopwatch" : null;
+  // A running timer keeps the notch (and its bubble) on screen in smart / peek mode.
+  useEffect(() => { setTimerBubbleUp(timerBubbleKind !== null && settingsTimerEnabled); }, [timerBubbleKind, settingsTimerEnabled]);
 
   // Nectar Voice (voice/core.py posts to the agent API's /voice route).
   const voiceActionsRef = useRef({ startTimerSeconds, resetTimer, toggleTimer, isTimerRunning, stopwatch });
@@ -1317,12 +1326,24 @@ function App() {
         setClaudeUsage(p as never);
         return;
       }
+      if (p.kind === "progress") {
+        const items = (p.items ?? []) as ProgressItem[];
+        setProgressItems((prev) => {
+          if (prev.length && !items.length) {
+            setProgressDone(true);
+            clearTimeout(progressDoneRef.current);
+            progressDoneRef.current = setTimeout(() => setProgressDone(false), 1800);
+          } else if (items.length) setProgressDone(false);
+          return items;
+        });
+        return;
+      }
       if (p.kind === "level") {
         setVoiceLevels(p.values ?? []);
         return;
       }
       if (p.kind === "timer") {
-        if (p.action === "start" && p.seconds) a.startTimerSeconds(Math.round(p.seconds));
+        if (p.action === "start" && p.seconds) a.startTimerSeconds(Math.round(p.seconds), p.label ?? "");
         else if (p.action === "reset") a.resetTimer();
         else if (p.action === "pause" && a.isTimerRunning) a.toggleTimer();
         else if (p.action === "resume" && !a.isTimerRunning) a.toggleTimer();
@@ -1476,28 +1497,8 @@ function App() {
 
     updateTime();
     const interval = setVisibleInterval(updateTime, 1000);
-
-    // While a timer or stopwatch runs, keep it on screen; the clock comes back for a moment
-    // every 12 seconds (a plain 5 s flip made a running timer easy to miss).
-    let timerToggleInterval: any;
-    let clockPeek: any;
-    if ((isTimerRunning || stopwatch.running) && nectarMode !== 'calendar') {
-      setIsCompactTimerVisible(true);
-      timerToggleInterval = setVisibleInterval(() => {
-        setIsCompactTimerVisible(false);
-        clearTimeout(clockPeek);
-        clockPeek = setTimeout(() => setIsCompactTimerVisible(true), 2500);
-      }, 12000);
-    } else {
-      setIsCompactTimerVisible(false);
-    }
-
-    return () => {
-      clearInterval(interval);
-      if (timerToggleInterval) clearInterval(timerToggleInterval);
-      clearTimeout(clockPeek);
-    };
-  }, [isTimerRunning, stopwatch.running, nectarMode, timeFormat24h, settingsDualClockEnabled, dualClockZone]);
+    return () => clearInterval(interval);
+  }, [timeFormat24h, settingsDualClockEnabled, dualClockZone]);
 
   // Battery API
   useEffect(() => {
@@ -1672,21 +1673,16 @@ function App() {
       setAgentActivity((prev) => (next && prev?.ask && !next.ask && next.cancelled !== prev.ask.id && (next.state === 'working' || next.state === 'tool') ? prev : next));
       if (next && next.state === "done") clear = setTimeout(() => setAgentActivity(null), 8000);
       // Without waiting for a hover: a question (Claude's, or Gizmo's own "Send?") opens the panel with
-      // its buttons, replacing whatever voice message is showing; "done" and "needs you" from other
-      // agents show as a short notice. (Gizmo's own results come through the voice view instead.)
+      // its buttons, replacing whatever voice message is showing.
       if (next && windowLabelRef.current.startsWith('main')) {
         if (next.state === 'needs_input' && next.ask) {
           clearTimeout(voiceClearRef.current);
           setVoice(null);
           setNectarMode('agent');
-        } else if (next.name !== 'Gizmo' && key !== agentNoticeKey.current && (next.state === 'done' || next.state === 'needs_input' || next.state === 'error')) {
-          const text = next.detail || (next.state === 'done' ? 'Finished.' : next.state === 'error' ? 'Something failed.' : 'Waiting for you.');
-          setVoice({ state: next.state === 'error' ? 'error' : 'notice', mode: 'command', text, label: next.name || 'Agent' });
-          clearTimeout(voiceClearRef.current);
-          voiceClearRef.current = setTimeout(() => setVoice(null), 6000);
         }
+        // No notice of our own for "done" / "needs you": the sound plays, and Claude's own Windows
+        // notification (with the chat's name and a summary) shows in the notch through the voice engine.
       }
-      agentNoticeKey.current = key;  // "clear" and new work reset it, so the next "done" shows again
     });
     return () => {
       clearTimeout(clear);
@@ -2111,28 +2107,11 @@ function App() {
     [showDualClock, time, dualClockLabel, dualTime, dualDayShift]
   );
   const showDate = settingsDateEnabled && !settingsLegacyMode && dateText !== "";
-  // A running timer/stopwatch shows as a green chip beside the clock: next to the date when the notch
-  // is open, taking turns with the date when it's closed (the clock itself always stays).
-  const timerActive = isTimerRunning || isTimerFinished || stopwatch.running;
-  const timerChipWidth = useMemo(() => measureNotchDate("⏱ 88:88"), []);
-  const showTimerChip = timerActive && (isHovered || isCompactTimerVisible || isTimerFinished || !showDate);
-  const showDateNow = showDate && (!timerActive || isHovered || !showTimerChip);
-  const renderTimerChip = (side: "left" | "right") => (
-    <span
-      key="timer-chip"
-      className={`time-date ${side} timer-chip${isTimerFinished ? " timer-finished" : ""}`}
-      onClick={toggleCalendarMode}
-    >
-      ⏱ {isTimerRunning || isTimerFinished
-        ? formatTimerTime(timerSeconds)
-        : <StopwatchReadout base={stopwatch.base} startedAt={stopwatch.startedAt} precise={false} />}
-    </span>
-  );
+  // Timers and the stopwatch live in their own bubble beside the notch now, not in the clock row.
+  const showDateNow = showDate;
   const dateExtra = useMemo(() => {
-    const date = showDate ? measureNotchDate(dateText) : 0;
-    if (!timerActive) return date;
-    return isHovered ? date + timerChipWidth : Math.max(date, timerChipWidth);
-  }, [showDate, dateText, timerActive, isHovered, timerChipWidth]);
+    return showDate ? measureNotchDate(dateText) : 0;
+  }, [showDate, dateText]);
   // Room the dual clock and the date take beside the time.
   const dualClockExtra = (dualClockSize?.extra ?? 0) + dateExtra;
   const dualClockTooltip = useMemo(
@@ -2143,7 +2122,6 @@ function App() {
 
   // Calculate width dynamically based on enabled features
   const agentNeedsYou = !!agentActivity && isNotchWindow && (agentActivity.state === 'needs_input' || agentActivity.state === 'error');
-  const agentWings = !!agentActivity && isNotchWindow && !isHovered && (nectarMode === 'status' || isMusicMode);
 
   const voiceActive = !!voice && isNotchWindow;
 
@@ -2168,7 +2146,7 @@ function App() {
     if (isMusicMode && isHovered) return mediaLayout === 'compact' ? 300 : 340;
     if ((showPowerPulse || showLowBatteryPulse || showUpdatePulse) && !isHovered) return 200;
 
-    let w = 140 + dualClockExtra + (agentWings ? (isMusicMode ? 24 : 56) : 0);
+    let w = 140 + dualClockExtra + (progressActive && !isMusicMode ? 74 : 0);
     if (isMusicMode) {
       if (settingsVisualizerEnabled && isPlaying) w += 30;
       if (settingsAlbumArtEnabled) w += 30;
@@ -2206,7 +2184,7 @@ function App() {
       const slidersH = ccResolved.sliders.length ? ccResolved.sliders.length * 22 + (ccResolved.sliders.length - 1) * 12 + 14 : 0;
       return 46 + tilesH + buttonsH + slidersH;
     }
-    if (nectarMode === 'status') return 36;
+    if (nectarMode === 'status') return progressActive ? 42 : 36;
     if (isMusicMode && (isHovered || musicStayOpen)) {
       if (lyricsPinned) return 40;
       if (showLyrics && mediaLayout !== 'compact') return 150;
@@ -2276,6 +2254,7 @@ function App() {
       </AnimatePresence>
 
       <div style={{ zoom: scale, width: '100%', display: notchEnabled ? 'flex' : 'none', justifyContent: 'center' }}>
+        <div className="nectar-anchor">
         <motion.div
           ref={nectarRef}
           className={`nectar ${isHovered || musicStayOpen ? 'expanded' : ''} ${isImpacted ? 'is-impacted' : ''} ${isPanelOpen ? 'panel-open' : ''}`}
@@ -2327,7 +2306,7 @@ function App() {
         transition={{
           width: SHELL_SPRING,
           height: SHELL_SPRING,
-          y: { type: "spring", stiffness: 550, damping: 45, mass: 0.8, restDelta: 0.001 },
+          y: { type: "spring", stiffness: 550, damping: 32, mass: 0.8, restDelta: 0.001 },
           opacity: { duration: 0.2 },
           borderTopLeftRadius: SHELL_SPRING,
           borderTopRightRadius: SHELL_SPRING,
@@ -2588,8 +2567,8 @@ function App() {
                           >
                             {/* Left: update activity (takes priority), visualizer (music), or weather (command-center, calendar) */}
                             <div className="side-content left">
-                              {agentWings && agentActivity ? (
-                                <AgentLeft activity={agentActivity} dot={isMusicMode} />
+                              {progressActive && !isMusicMode && !isHovered ? (
+                                <ProgressIcon item={progressItems[0]} done={progressDone && !progressItems.length} />
                               ) : updateAvailable && showUpdateIndicator ? (
                                 <AnimatePresence>
                                   <motion.div
@@ -2630,7 +2609,6 @@ function App() {
 
                             {/* Center - Time (always visible) */}
                             <div className="time-center">
-                              {showTimerChip && datePosition === "left" && !showDateNow && renderTimerChip("left")}
                               {showDateNow && datePosition === "left" && (
                                 <span className="time-date left" onClick={toggleCalendarMode}>{dateText}</span>
                               )}
@@ -2673,7 +2651,6 @@ function App() {
                                 </div>
                               )}
                               {/* Open notch: date and timer together. Date on the left: the timer sits right of the clock. */}
-                              {showTimerChip && (datePosition !== "left" || showDateNow) && renderTimerChip("right")}
                               {showDateNow && datePosition === "right" && (
                                 <span className="time-date right" onClick={toggleCalendarMode}>{dateText}</span>
                               )}
@@ -2681,8 +2658,8 @@ function App() {
 
                             {/* Right: album art (music) or battery (command-center, calendar) */}
                             <div className="side-content right">
-                              {agentWings && !isMusicMode && agentActivity ? (
-                                <AgentDot activity={agentActivity} />
+                              {progressActive && !isMusicMode && !isHovered ? (
+                                <ProgressValue items={progressItems} done={progressDone && !progressItems.length} />
                               ) : isMusicMode && settingsAlbumArtEnabled ? (
                                 <AnimatePresence mode="wait">
                                   <motion.div
@@ -3126,19 +3103,43 @@ function App() {
             </AnimatePresence>
         </SurfaceShape>
 
-        {showTimerProgressBar && (
-          <NotchProgressBorder
-            progress={timerProgressPercent}
-            topRadius={isImpacted ? 0 : 18}
-            flare={isImpacted ? 13 : 0}
-            bottomRadius={isCalendarMode ? 28 : 18}
-            paused={!isTimerRunning}
-            finished={isTimerFinished}
-            title={`${formatTimerTime(timerSeconds)} (${Math.round(timerProgressRatio * 100)}%)`}
-          />
-        )}
+        <AnimatePresence>
+          {progressActive && !voiceActive && !isPanelOpen && nectarMode !== 'agent' && (
+            <ProgressStrip key="progress-strip" item={progressItems[0]} done={progressDone && !progressItems.length} />
+          )}
+        </AnimatePresence>
 
       </motion.div>
+        <AnimatePresence>
+          {isNotchWindow && settingsTimerEnabled && (timerBubbleKind === "timer" ? (
+            <TimerBubble
+              key="timer"
+              kind="timer"
+              seconds={timerSeconds}
+              total={timerTotalSeconds}
+              running={isTimerRunning}
+              finished={isTimerFinished}
+              label={timerLabel}
+              hidden={isHidden}
+              onToggle={toggleTimer}
+              onReset={resetTimer}
+            />
+          ) : timerBubbleKind === "stopwatch" ? (
+            <TimerBubble
+              key="stopwatch"
+              kind="stopwatch"
+              seconds={0}
+              total={0}
+              running={stopwatch.running}
+              finished={false}
+              stopwatch={{ base: stopwatch.base, startedAt: stopwatch.startedAt }}
+              hidden={isHidden}
+              onToggle={stopwatch.toggle}
+              onReset={stopwatch.reset}
+            />
+          ) : null)}
+        </AnimatePresence>
+        </div>
     </div>
 
     </div>
